@@ -3,7 +3,17 @@
   width: 100%;
   height: 100vh;
   height: 100dvh;
-  min-height: 480px;
+  min-height: 100svh;
+  overflow: hidden;
+  background: #101a2b;
+}
+
+.hero-section {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   overflow: hidden;
   isolation: isolate;
   background:
@@ -23,13 +33,26 @@
 
 .garden-canvas {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: 0;
   display: block;
-  max-width: 100%;
-  max-height: 100%;
-  transform: translate(-50%, -50%);
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
+}
+
+.garden-content {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.garden-content > .hero-section {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .masthead {
@@ -66,6 +89,102 @@
   font-size: 9px;
   font-weight: 400;
   letter-spacing: 0.17em;
+}
+
+.garden-toolbar {
+  position: fixed;
+  z-index: 7;
+  top: 17px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border: 1px solid rgb(247 243 235 / 13%);
+  background: rgb(18 27 23 / 76%);
+  box-shadow: 0 7px 30px rgb(3 8 16 / 19%);
+  backdrop-filter: blur(14px);
+}
+
+.garden-toolbar button {
+  min-height: 32px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgb(247 243 235 / 76%);
+  font: 9px var(--mono);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
+}
+
+.garden-toolbar button:hover,
+.garden-toolbar button[aria-pressed="true"] {
+  border-color: rgb(247 243 235 / 16%);
+  background: rgb(247 243 235 / 7%);
+  color: #fffaf0;
+}
+
+.garden-settings-panel {
+  position: fixed;
+  z-index: 8;
+  right: 20px;
+  bottom: 20px;
+  left: 20px;
+  width: min(950px, calc(100vw - 40px));
+  margin: 0 auto;
+  padding: 14px;
+  border: 1px solid rgb(247 243 235 / 16%);
+  background: rgb(13 21 18 / 91%);
+  box-shadow: 0 15px 50px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(17px);
+}
+
+.garden-settings-heading {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.garden-settings-heading button {
+  border: 0;
+  background: transparent;
+  color: #d3cfc3;
+  font: 9px var(--mono);
+  cursor: pointer;
+}
+
+.garden-settings-panel .control-dock {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  min-height: 0;
+  grid-template-columns: 1fr;
+  gap: 15px;
+  padding: 3px 4px 15px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  transform: none;
+}
+
+.garden-settings-panel .dock-primary,
+.garden-settings-panel .dock-actions {
+  flex-wrap: wrap;
+}
+
+.garden-settings-panel .dock-actions {
+  justify-content: flex-start;
+}
+
+.garden-settings-panel .motion-note {
+  right: 6px;
+  bottom: 0;
+}
+
+.garden-settings-panel .garden-message {
+  grid-column: 1 / -1;
 }
 
 .night-label {
@@ -377,11 +496,20 @@ input[type="range"] {
   .range-control {
     width: min(130px, 18vw);
   }
+
+  .garden-settings-panel .control-dock {
+    width: 100%;
+  }
+
+  .dock-primary,
+  .dock-actions {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 600px) {
-  .moonflower {
-    min-height: 520px;
+  .hero-section {
+    min-height: 0;
   }
 
   .masthead {
@@ -398,7 +526,7 @@ input[type="range"] {
   }
 
   .scene-title {
-    top: 13%;
+    top: 15%;
   }
 
   .scene-title > p {
@@ -425,11 +553,76 @@ input[type="range"] {
     transform: none;
   }
 
+  .garden-toolbar {
+    top: auto;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 8px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 2px;
+    padding: 5px;
+    border-radius: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+
+  .garden-toolbar button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 3px;
+    font-size: clamp(7px, 2.2vw, 9px);
+    white-space: normal;
+    line-height: 1.15;
+  }
+
+  .garden-settings-panel {
+    right: 8px;
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 54px);
+    left: 8px;
+    width: auto;
+    max-height: min(72dvh, 560px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .garden-settings-panel .dock-primary {
+    justify-content: flex-start;
+  }
+
+  .garden-settings-panel .dock-secondary {
+    flex-wrap: wrap;
+    gap: 13px;
+  }
+
+  .garden-settings-panel .dock-actions {
+    gap: 8px;
+  }
+
+  .garden-settings-panel .text-button {
+    min-height: 44px;
+    padding: 8px 4px;
+  }
+
+  .garden-settings-panel select,
+  .garden-settings-panel .round-button {
+    min-height: 44px;
+  }
+
+  .garden-settings-panel input[type="range"] {
+    height: 28px;
+    touch-action: pan-x;
+  }
+
   .dock-primary {
     grid-column: 1;
     grid-row: 1;
     justify-content: start;
     gap: 11px;
+    flex-wrap: wrap;
   }
 
   .speed-control {
@@ -476,6 +669,9 @@ input[type="range"] {
   .dock-actions {
     grid-column: 1;
     grid-row: 3;
+    justify-content: flex-start;
+    gap: 4px 11px;
+    flex-wrap: wrap;
     justify-content: space-between;
     padding-top: 9px;
     border-top: 1px solid var(--hairline);
@@ -511,6 +707,18 @@ input[type="range"] {
 
   .text-button {
     font-size: 9px;
+  }
+
+  .garden-toolbar {
+    right: 5px;
+    left: 5px;
+    gap: 0;
+    padding: 4px 2px;
+  }
+
+  .garden-toolbar button {
+    padding-inline: 1px;
+    font-size: 7px;
   }
 }
 

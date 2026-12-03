@@ -11,9 +11,15 @@ import {
   moonflowerMeta,
   moonflowerMoonPosition,
 } from "../art/moonflower"
-import type { GardenPalette, GardenStyle } from "../App"
+import type { GardenPalette, GardenScene, GardenStyle } from "../App"
 import type { SceneControls } from "../art/moonflower"
 import type { GardenFrame, MoonflowerPalette } from "../types/ascii"
+import { createForestScene } from "../art/forest"
+import { createSpellGardenScene } from "../features/ascii-garden/compositions/spellGardens"
+import { createDecorativeOverlay } from "../features/ascii-garden/compositions/decorativeOverlay"
+import type { SpellGardenId } from "../features/ascii-garden/types"
+import type { DecorationId } from "../features/ascii-garden/decorativeElements"
+import type { CustomSpellDefinition } from "../features/secret-experiences/types/customSpell"
 
 type Props = {
   seed: number
@@ -25,6 +31,13 @@ type Props = {
   brightness: number
   effects: boolean
   motionDisabled: boolean
+  scene: GardenScene
+  gridColumns: number
+  restartKey: number
+  decorations: readonly DecorationId[]
+  customPalette: CustomSpellDefinition["palette"] | null
+  selectedCustomComposition: boolean
+  onReady: () => void
 }
 
 type CanvasSize = { width: number; height: number; cols: number; rows: number; dpr: number }
@@ -115,10 +128,18 @@ export function GardenCanvas({
   brightness,
   effects,
   motionDisabled,
+  scene,
+  gridColumns,
+  restartKey,
+  decorations,
+  customPalette,
+  selectedCustomComposition,
+  onReady,
 }: Props) {
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const elapsedRef = useRef(0)
+  const readyRef = useRef(false)
   const interactionRef = useRef<Interaction>({ windX: 0.5, burst: null })
   const [canvasSize, setCanvasSize] = useState<CanvasSize | null>(null)
   const [visible, setVisible] = useState(true)
@@ -126,10 +147,17 @@ export function GardenCanvas({
   const cols = canvasSize?.cols ?? 0
   const rows = canvasSize?.rows ?? 0
   const drawScene = useMemo(
-    () => cols && rows
-      ? createMoonflowerScene(cols, rows, seed)
-      : null,
-    [cols, rows, seed],
+    () => {
+      if (!cols || !rows) return null
+      if (scene === "forest") return createForestScene(cols, rows, seed)
+      if (scene === "moonflower") return createMoonflowerScene(cols, rows, seed)
+      return createSpellGardenScene(scene as SpellGardenId, cols, rows, seed, decorations)
+    },
+    [cols, rows, seed, scene, decorations],
+  )
+  const decorationOverlay = useMemo(
+    () => cols && rows ? createDecorativeOverlay(cols, rows, seed, decorations) : null,
+    [cols, rows, seed, decorations],
   )
 
   useEffect(() => {
@@ -139,15 +167,18 @@ export function GardenCanvas({
     const resize = () => {
       const { width, height } = stage.getBoundingClientRect()
       if (!width || !height) return
-      const cols = clamp(Math.floor(width / 8.4), width < 600 ? 42 : 86, 156)
+      const cols = clamp(
+        Math.round(gridColumns * width / 1440),
+        width < 600 ? 42 : 60,
+        220,
+      )
       const viewportAspect = width / height
       const fittedRows = Math.round((cols * 0.602) / (cellAspect(moonflowerMeta) * viewportAspect))
-      const rows = clamp(fittedRows, 24, 80)
-      const fontSize = Math.min(15, width / (cols * 0.602), height / (rows * cellAspect(moonflowerMeta)))
-      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const rows = clamp(fittedRows, 24, 220)
+      const dpr = Math.min(1.5, Math.sqrt(3_200_000 / (width * height)), window.devicePixelRatio || 1)
       setCanvasSize({
-        width: cols * fontSize * 0.602,
-        height: rows * fontSize * cellAspect(moonflowerMeta),
+        width,
+        height,
         cols,
         rows,
         dpr,
@@ -158,7 +189,7 @@ export function GardenCanvas({
     const observer = new ResizeObserver(resize)
     observer.observe(stage)
     return () => observer.disconnect()
-  }, [])
+  }, [gridColumns])
 
   useEffect(() => {
     const updateVisibility = () => setPageVisible(document.visibilityState === "visible")
@@ -178,7 +209,7 @@ export function GardenCanvas({
   useEffect(() => {
     elapsedRef.current = 0
     interactionRef.current = { windX: 0.5, burst: null }
-  }, [seed, canvasSize?.cols, canvasSize?.rows])
+  }, [seed, canvasSize?.cols, canvasSize?.rows, scene, restartKey])
 
   useEffect(() => {
     if (!canvasSize) return
@@ -186,7 +217,7 @@ export function GardenCanvas({
     if (!canvas) return
     const context = canvas.getContext("2d", { alpha: false })
     if (!context) {
-      console.error("Moonflower could not create a 2D canvas context.")
+      console.error("No se pudo crear el contexto 2D del jardín.")
       return
     }
 
@@ -198,7 +229,18 @@ export function GardenCanvas({
     canvas.style.height = `${canvasSize.height}px`
 
     if (!drawScene) return
-    const palette = palettes[paletteName]
+    const palette = customPalette
+      ? {
+          ...palettes[paletteName],
+          a: customPalette.background,
+          m: customPalette.flower,
+          n: customPalette.flower,
+          o: customPalette.flower,
+          k: customPalette.leaves,
+          l: customPalette.leaves,
+          p: customPalette.glow,
+        }
+      : palettes[paletteName]
     const atlas = new GlyphAtlas()
     const look = style === "monochrome" ? "ascii" : style
     const mono = style === "monochrome"
@@ -219,8 +261,11 @@ export function GardenCanvas({
         windX: interactionRef.current.windX,
         burst: interactionRef.current.burst,
       }
-      const source = drawScene(time, controls)
-      const { frame, mode } = frameFor(source, palette, moonflowerMeta, {
+      const sourceFrame = drawScene(time, controls)
+      const source = selectedCustomComposition && decorationOverlay
+        ? decorationOverlay(sourceFrame, time, controls.effects)
+        : sourceFrame
+      const { frame: styledFrame, mode } = frameFor(source, palette, moonflowerMeta, {
         look,
         mono,
         all: redrawAll,
@@ -229,7 +274,7 @@ export function GardenCanvas({
       context.setTransform(canvasSize.dpr, 0, 0, canvasSize.dpr, 0, 0)
       context.fillStyle = palette.a
       context.fillRect(0, 0, logicalWidth, logicalHeight)
-      paint(context, frame as GardenFrame, palette, {
+      paint(context, styledFrame as GardenFrame, palette, {
         x: 0,
         y: 0,
         cw: cellWidth,
@@ -244,17 +289,19 @@ export function GardenCanvas({
         dpr: canvasSize.dpr,
         atlas,
       })
-      paintMoonOverlay(
-        context,
-        canvasSize.cols,
-        canvasSize.rows,
-        seed,
-        cellWidth,
-        cellHeight,
-        palette,
-        mono,
-        time,
-      )
+      if (scene === "moonflower") {
+        paintMoonOverlay(
+          context,
+          canvasSize.cols,
+          canvasSize.rows,
+          seed,
+          cellWidth,
+          cellHeight,
+          palette,
+          mono,
+          time,
+        )
+      }
     }
 
     let requestId = 0
@@ -272,9 +319,17 @@ export function GardenCanvas({
 
     if (!visible || !pageVisible) {
       drawFrame(elapsedRef.current)
+      if (!readyRef.current) {
+        readyRef.current = true
+        onReady()
+      }
       return
     }
     drawFrame(elapsedRef.current)
+    if (!readyRef.current) {
+      readyRef.current = true
+      onReady()
+    }
     if (shouldAnimate) requestId = window.requestAnimationFrame(animate)
 
     return () => window.cancelAnimationFrame(requestId)
@@ -289,9 +344,16 @@ export function GardenCanvas({
     density,
     brightness,
     effects,
+    scene,
     motionDisabled,
     visible,
     pageVisible,
+    restartKey,
+    decorations,
+    customPalette,
+    selectedCustomComposition,
+    decorationOverlay,
+    onReady,
   ])
 
   const updateInteraction = (event: PointerEvent<HTMLDivElement>) => {
@@ -305,10 +367,14 @@ export function GardenCanvas({
       interactionRef.current.burst = {
         x: Math.round(x * (canvasSize.cols - 1)),
         y: Math.round(y * (canvasSize.rows - 1)),
-        at: elapsedRef.current,
+        at: elapsedRef.current - 0.35,
       }
-      if (!playing || motionDisabled) {
-        const staticFrame = createMoonflowerScene(canvasSize.cols, canvasSize.rows, seed)
+      if (!playing || motionDisabled || !effects) {
+        const staticFrame = scene === "forest"
+          ? createForestScene(canvasSize.cols, canvasSize.rows, seed)
+          : scene === "moonflower"
+            ? createMoonflowerScene(canvasSize.cols, canvasSize.rows, seed)
+            : createSpellGardenScene(scene as SpellGardenId, canvasSize.cols, canvasSize.rows, seed, decorations)
         const burstAt = elapsedRef.current
         const updated = staticFrame(burstAt, {
           density,
@@ -317,10 +383,15 @@ export function GardenCanvas({
           burst: {
             x: Math.round(x * (canvasSize.cols - 1)),
             y: Math.round(y * (canvasSize.rows - 1)),
-            at: burstAt,
+            at: burstAt - 0.35,
           },
         })
-        drawStaticBurst(updated, burstAt)
+        drawStaticBurst(
+          selectedCustomComposition && decorationOverlay
+            ? decorationOverlay(updated, burstAt, effects && !motionDisabled)
+            : updated,
+          burstAt,
+        )
       }
     }
   }
@@ -330,7 +401,18 @@ export function GardenCanvas({
     if (!canvas || !canvasSize) return
     const context = canvas.getContext("2d")
     if (!context) return
-    const palette = palettes[paletteName]
+    const palette = customPalette
+      ? {
+          ...palettes[paletteName],
+          a: customPalette.background,
+          m: customPalette.flower,
+          n: customPalette.flower,
+          o: customPalette.flower,
+          k: customPalette.leaves,
+          l: customPalette.leaves,
+          p: customPalette.glow,
+        }
+      : palettes[paletteName]
     const look = style === "monochrome" ? "ascii" : style
     const mono = style === "monochrome"
     const redrawAll = style === "binary" || style === "blocks"
@@ -359,24 +441,28 @@ export function GardenCanvas({
       atlas: new GlyphAtlas(),
     })
     context.setTransform(canvasSize.dpr, 0, 0, canvasSize.dpr, 0, 0)
-    paintMoonOverlay(
-      context,
-      canvasSize.cols,
-      canvasSize.rows,
-      seed,
-      canvas.width / canvasSize.dpr / canvasSize.cols,
-      canvas.height / canvasSize.dpr / canvasSize.rows,
-      palette,
-      mono,
-      time,
-    )
+    if (scene === "moonflower") {
+      paintMoonOverlay(
+        context,
+        canvasSize.cols,
+        canvasSize.rows,
+        seed,
+        canvas.width / canvasSize.dpr / canvasSize.cols,
+        canvas.height / canvasSize.dpr / canvasSize.rows,
+        palette,
+        mono,
+        time,
+      )
+    }
   }
 
   return (
     <div
       className="garden-stage"
       ref={stageRef}
-      aria-label="Animated moonlit ASCII flower field. Tap or click to scatter fireflies."
+      aria-label={scene === "forest"
+        ? "Bosque animado. Toca o haz clic para esparcir chispas."
+        : "Jardín animado. Toca o haz clic para despertar luciérnagas y pétalos."}
       onPointerMove={updateInteraction}
       onPointerDown={updateInteraction}
     >
@@ -384,10 +470,14 @@ export function GardenCanvas({
         ref={canvasRef}
         className="garden-canvas"
         role="img"
-        aria-label="A moonlit field of ASCII daisies, stars, clouds and fireflies"
+        aria-label={
+          scene === "forest"
+            ? "Una fogata animada entre pinos nocturnos"
+            : "Jardín de flores, hojas y estrellas en movimiento"
+        }
       />
       <span className="sr-only" aria-live="polite">
-        {playing && !motionDisabled && effects ? "The garden is moving" : "The garden is still"}
+        {playing && !motionDisabled && effects ? "El jardín está en movimiento" : "El jardín está en calma"}
       </span>
     </div>
   )

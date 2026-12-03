@@ -1,17 +1,25 @@
-# Moonflower
+# Secret Garden
 
-An interactive, full-screen night garden composed of animated characters. Moonflower is a small digital world to wander through, not an ASCII editor: move the pointer to stir the flowers, tap the sky to scatter fireflies, and change the way the garden is drawn.
+Secret Garden is a spell-first interactive experience. The opening screen asks for a spell; only after a valid spell does its independent Three.js scene unfold and reveal an animated ASCII garden.
 
 ![Moonflower desktop scene](./screenshots/moonflower-desktop.png)
 
 ## Features
 
 - Original generative ASCII meadow with a bright moon, drifting clouds, stars, distant pines, layered daisies, swaying stems, grass, and fireflies.
+- Six spell-linked, original animated ASCII compositions, revealed only after their Three.js experience and cinematic transition.
+- A fullscreen garden canvas that adapts to viewport dimensions, with layered flowers, foliage, wildlife, and ambient details.
+- A reusable catalog of flora, nature, and atmosphere decorations, with subtle independent motion.
+- Create, edit, duplicate, delete, and locally save custom spells using curated compositions, palettes, decorations, transitions, and animation presets.
+- The welcome screen accepts a spell command without listing available spells. Unknown commands are rejected; commands are case-insensitive.
+- Procedural Three.js scenes and GSAP sequences load on demand. Escape returns to the welcome screen and clears the active experience.
 - Click or tap the landscape to make a brief firefly ripple; pointer position gives the foreground a little breeze.
 - Seven views of the same animated scene: Classic ASCII, Dense ASCII, Halftone dots, Binary, Blocks, Dither, and Monochrome.
-- Three color palettes, adjustable character density and glow, playback and speed controls, ambient effects, fullscreen, and a new deterministic garden on demand.
+- Three color palettes, adjustable character density, glow, grid dimensions, playback and speed controls, ambient effects, fullscreen, restart, and a new deterministic garden on demand.
+- Export a garden as PNG or save and restore its settings on the current device.
 - Responsive character-grid dimensions; rendering pauses off-screen or in a hidden tab and honours `prefers-reduced-motion`.
 - No image filters, backend, accounts, or external runtime services.
+- Secret experiences use Three.js and GSAP, load on demand, use a CSS fallback when WebGL is unavailable, and respect reduced-motion preferences.
 
 ## Run locally
 
@@ -37,19 +45,40 @@ The scene tests use Node's built-in TypeScript type stripping (`node --experimen
 
 ```text
 src/
-  art/moonflower.ts            Seeded scene layout and time-based ASCII frames
+  art/moonflower.ts            Seeded moonlit garden and time-based ASCII frames
+  art/forest.ts                Seeded forest, campfire, and character frames
   components/GardenCanvas.tsx  Canvas renderer and animation lifecycle
+  features/ascii-garden/
+    compositions/              Procedural spell gardens and reusable decoration overlays
+    decorativeElements.ts      Typed flora, nature, and ambience catalog
+  features/experience-orchestrator/
+    state-machine/             Spell input, 3D, transition, reveal, return stages
+    services/                  Spell-to-composition orchestration
+    hooks/                     Timed animation and reveal transitions
+  features/secret-experiences/
+    engine/                    Shared Three.js and GSAP lifecycle managers
+    services/                  Spell registry, detector, manager, storage, and typed events
+    spells/                    Lazy-loaded built-in and preset-based custom experiences
+    components/                Spell creator and personal grimoire
+    types/                     Validated custom spell definitions
+    effects/                   Particle and scene-resource utilities
+    hooks/                     Reduced-motion-aware experience timing
   types/ascii-magic-art.d.ts   Narrow typings for the JavaScript library
   types/ascii.ts               Frame and palette types
-  App.tsx                      Playback and interaction controls
-  App.css                      Full-screen responsive control dock
+  App.tsx                      Spell-first entry and post-reveal controls
+  App.css                      Fullscreen garden, floating toolbar, and responsive controls
   index.css                    Global styles and reduced-motion affordances
-tests/moonflower.test.ts       Determinism, dimensions, motion, and density
+tests/moonflower.test.ts       Determinism, spell gardens, dimensions, motion, and density
+tests/secret-experiences.test.ts Command validation, state sequence, and lifecycle
 ```
 
-React owns small UI settings; a `ResizeObserver` selects a character-grid size from the viewport. The scene uses the library's `Grid` for its character and color planes, and returns frames in the same shape as its pieces (`text` plus a color-key layer). A seeded random generator lays out pines, flowers, grass, clouds, and stars once for each scene size/seed. The frame function reuses those coordinates and only updates time-dependent lighting, breeze, clouds, twinkles, and particles.
+The application starts in `SPELL_INPUT`; it does not mount or load the ASCII renderer at that point. After exact, case-insensitive validation, the orchestrator loads one spell scene, runs its animation, and transitions to `ASCII_REVEAL`. Only then is `GardenCanvas` dynamically imported and mounted. The animation controls are enabled after the first composition has formed. Escape or Return disposes the current experience and restores the spell-entry screen without changing the saved garden settings.
 
-`requestAnimationFrame` draws at the scene's 24 fps target, scales elapsed time by the selected speed, clamps long frame gaps, and is cancelled on cleanup. Rendering pauses while the document is hidden or the canvas is not visible. The `prefers-reduced-motion` setting leaves a still scene while keeping style and palette interactions available.
+React owns small UI settings; a `ResizeObserver` selects a character-grid size from the viewport. The ASCII scene uses the library's `Grid` for its character and color planes, and returns frames in the same shape as its pieces (`text` plus a color-key layer). A seeded random generator makes each composition repeatable, while time-dependent lighting, breeze, blossoms, and particles animate independently. Garden settings can be exported as PNG or saved/restored locally.
+
+Secret experiences run as a separate visual engine. The command detector and registry resolve exact, case-insensitive commands to dynamic imports; an `ExperienceManager` permits only one active experience. The readonly garden snapshot and lifecycle events cross a typed event bus, while the Three.js scenes cannot mutate garden controls. One renderer is reused across activations; each scene disposes its geometries and materials, GSAP timelines, listeners, resize observer, and animation frame on exit. Custom spells are validated data, never generated code; a bounded catalog of procedural experiences and visual presets is stored in local storage.
+
+`requestAnimationFrame` draws at the scene's 24 fps target, scales elapsed time by the selected speed, clamps long frame gaps, and is cancelled on cleanup. Rendering pauses while the document is hidden or the canvas is not visible. The `prefers-reduced-motion` setting leaves a still scene while keeping style and palette interactions available. After a successful spell reveal, the floating toolbar opens garden settings, the spell workshop, save, export, and home actions without shrinking the fullscreen composition.
 
 ## ASCII Magic Art
 

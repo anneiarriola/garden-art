@@ -5,6 +5,24 @@ declare module "ascii-magic-art/lib/kit.js" {
     constructor(cols: number, rows: number)
     clear(character?: string, color?: string): this
     set(x: number, y: number, character: string, color?: string): void
+    line(
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+      character?: string,
+      color?: string,
+    ): void
+    hline(x0: number, x1: number, y: number, character?: string, color?: string): void
+    text(x: number, y: number, text: string, color?: string): void
+    circle(
+      centerX: number,
+      centerY: number,
+      radius: number,
+      character?: string,
+      color?: string,
+      aspect?: number,
+    ): void
     frame(): string | { text: string; color: string }
   }
 }
