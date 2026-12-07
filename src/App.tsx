@@ -35,6 +35,18 @@ const SecretExperienceLayer = lazy(() =>
   ),
 )
 
+const EternalMeadowExperience = lazy(() =>
+  import("./features/cinematic/EternalMeadowExperience").then(
+    (module) => ({ default: module.EternalMeadowExperience }),
+  ),
+)
+
+const InterstellarExperience = lazy(() =>
+  import("./features/cinematic/InterstellarExperience").then(
+    (module) => ({ default: module.InterstellarExperience }),
+  ),
+)
+
 export type GardenStyle =
   | "ascii"
   | "dense"
@@ -157,6 +169,7 @@ function App() {
   const [selectedDecorations, setSelectedDecorations] = useState<readonly DecorationId[]>(DEFAULT_DECORATIONS)
   const [showSettings, setShowSettings] = useState(false)
   const [showWorkshop, setShowWorkshop] = useState(false)
+  const [experienceMode, setExperienceMode] = useState<"ascii" | "eternal" | "interstellar">("ascii")
 
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState(1)
@@ -248,6 +261,11 @@ function App() {
         setShowSettings(false)
         return
       }
+      if (experienceMode !== "ascii") {
+        event.preventDefault()
+        setExperienceMode("ascii")
+        return
+      }
       if (state.stage === "SPELL_ANIMATION" ||
           state.stage === "SPELL_TRANSITION" ||
           state.stage === "ASCII_REVEAL" ||
@@ -258,7 +276,7 @@ function App() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [secretServices, showSettings, showWorkshop, state])
+  }, [experienceMode, secretServices, showSettings, showWorkshop, state])
 
   useEffect(() => {
     if (
@@ -498,30 +516,42 @@ function App() {
       ) : null}
       {isGardenVisible && spellId ? (
       <div
-        className={`garden-content${state.stage === "ASCII_REVEAL" ? " is-revealing" : ""}`}
+        className={`garden-content${state.stage === "ASCII_REVEAL" ? " is-revealing" : ""}${experienceMode !== "ascii" ? " is-cinematic" : ""}`}
       >
       <section id="garden" className="hero-section" aria-label="Jardín ASCII animado e interactivo">
         <Suspense fallback={<div className="ascii-loading" role="status">El jardín está tomando forma...</div>}>
-        <GardenCanvas
-          seed={seed}
-          playing={playing}
-          speed={speed * (selectedCustomSpell?.speed ?? 1)}
-          style={style}
-          paletteName={palette}
-          density={density}
-          brightness={brightness}
-          effects={effects && (selectedCustomSpell?.effects ?? true)}
-          motionDisabled={motionDisabled}
-          scene={scene}
-          gridColumns={gridColumns}
-          restartKey={restartKey}
-          decorations={selectedDecorations}
-          customPalette={selectedCustomSpell?.palette ?? null}
-          selectedCustomComposition={Boolean(
-            selectedCustomSpell && (scene === "moonflower" || scene === "forest"),
-          )}
-          onReady={onGardenReady}
-        />
+        {experienceMode === "eternal" ? (
+          <EternalMeadowExperience
+            reducedMotion={reducedMotion}
+            onClose={() => setExperienceMode("ascii")}
+          />
+        ) : experienceMode === "interstellar" ? (
+          <InterstellarExperience
+            reducedMotion={reducedMotion}
+            onClose={() => setExperienceMode("ascii")}
+          />
+        ) : (
+          <GardenCanvas
+            seed={seed}
+            playing={playing}
+            speed={speed * (selectedCustomSpell?.speed ?? 1)}
+            style={style}
+            paletteName={palette}
+            density={density}
+            brightness={brightness}
+            effects={effects && (selectedCustomSpell?.effects ?? true)}
+            motionDisabled={motionDisabled}
+            scene={scene}
+            gridColumns={gridColumns}
+            restartKey={restartKey}
+            decorations={selectedDecorations}
+            customPalette={selectedCustomSpell?.palette ?? null}
+            selectedCustomComposition={Boolean(
+              selectedCustomSpell && (scene === "moonflower" || scene === "forest"),
+            )}
+            onReady={onGardenReady}
+          />
+        )}
         </Suspense>
 
         <header className="masthead">
@@ -543,6 +573,20 @@ function App() {
 
           {state.stage === "ASCII_EXPERIENCE" && (
             <nav className="garden-toolbar" aria-label="Herramientas del jardín">
+              <button
+                type="button"
+                aria-pressed={experienceMode === "eternal"}
+                onClick={() => setExperienceMode((current) => current === "eternal" ? "ascii" : "eternal")}
+              >
+                Prado
+              </button>
+              <button
+                type="button"
+                aria-pressed={experienceMode === "interstellar"}
+                onClick={() => setExperienceMode((current) => current === "interstellar" ? "ascii" : "interstellar")}
+              >
+                Espacio
+              </button>
               <button type="button" onClick={returnHome} aria-label="Volver al inicio">Inicio</button>
               <button type="button" onClick={() => setShowWorkshop(true)} aria-label="Crear un hechizo">Crear</button>
               <button

@@ -20,6 +20,8 @@ Secret Garden is a spell-first interactive experience. The opening screen asks f
 - Responsive character-grid dimensions; rendering pauses off-screen or in a hidden tab and honours `prefers-reduced-motion`.
 - No image filters, backend, accounts, or external runtime services.
 - Secret experiences use Three.js and GSAP, load on demand, use a CSS fallback when WebGL is unavailable, and respect reduced-motion preferences.
+- The "Prado" mode adds a fullscreen procedural WebGL meadow with a lunar sky, atmospheric clouds, an animated horizon, fireflies, adaptive resolution, ASCII filtering, and generated ambient audio.
+- The "Espacio" mode adds a fullscreen Interstellar-inspired WebGL sequence with Gargantúa, Saturno, an interactive wormhole, Miller, and a tesseract scene; it includes scenario navigation, pointer parallax, adaptive quality, fullscreen, hidden-UI mode, and procedural ambience.
 
 ## Run locally
 
